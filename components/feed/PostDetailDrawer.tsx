@@ -3,11 +3,12 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import Image from "next/image";
-import { BadgeCheck, Bookmark, Heart, MessageCircle, Send, Trophy, X } from "lucide-react";
+import { BadgeCheck, Bookmark, Heart, MessageCircle, Repeat2, Send, Share2, Trophy, X } from "lucide-react";
 import { cardPop } from "@/animations/motion";
 import { GlowButton } from "@/components/ui/GlowButton";
 import { IconButton } from "@/components/ui/IconButton";
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import { users } from "@/constants/mockData";
 import { useAppStore } from "@/store/useAppStore";
 import type { PostComment } from "@/types";
 import { cn } from "@/utils/classNames";
@@ -25,9 +26,12 @@ export function PostDetailDrawer() {
   const openMiniProfile = useAppStore((state) => state.openMiniProfile);
   const toggleLike = useAppStore((state) => state.toggleLike);
   const toggleSave = useAppStore((state) => state.toggleSave);
+  const registerShare = useAppStore((state) => state.registerShare);
+  const repostPost = useAppStore((state) => state.repostPost);
   const loadComments = useAppStore((state) => state.loadComments);
   const addComment = useAppStore((state) => state.addComment);
   const comments = post ? commentsByPost[post.id] ?? emptyComments : emptyComments;
+  const likedBy = post ? [post.user, ...users.filter((user) => user.id !== post.user.id)].slice(0, 3) : [];
 
   useEffect(() => {
     if (post) {
@@ -44,6 +48,39 @@ export function PostDetailDrawer() {
 
     await addComment(post.id, comment);
     setComment("");
+  }
+
+  async function handleShare() {
+    if (!post) {
+      return;
+    }
+
+    registerShare(post.id);
+
+    const shareText = `${post.user.name} SPORLA paylasimi: ${post.caption}`;
+
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: "SPORLA",
+          text: shareText,
+          url: window.location.href
+        });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(shareText);
+      }
+    } catch {
+      // Share dialogs can be closed without breaking the in-app action.
+    }
+  }
+
+  function handleRepost() {
+    if (!post) {
+      return;
+    }
+
+    repostPost(post.id);
+    closePostDetail();
   }
 
   return (
@@ -119,6 +156,23 @@ export function PostDetailDrawer() {
                 <b>{post.user.level}</b>
               </div>
 
+              <div className="post-detail-drawer__social-proof">
+                <div>
+                  {likedBy.map((user) => (
+                    <button key={user.id} type="button" onClick={() => openMiniProfile(user)}>
+                      <Image src={user.avatar} alt={`${user.name} profil`} width={28} height={28} />
+                    </button>
+                  ))}
+                </div>
+                <span>{formatCompact(post.likes)} sporcu begendi</span>
+              </div>
+
+              <div className="post-detail-drawer__tags">
+                {post.tags.map((tag) => (
+                  <span key={tag}>#{tag}</span>
+                ))}
+              </div>
+
               <div className="post-detail-drawer__actions">
                 <button
                   type="button"
@@ -131,6 +185,14 @@ export function PostDetailDrawer() {
                 <button type="button" onClick={() => commentInputRef.current?.focus()}>
                   <MessageCircle size={19} />
                   {formatCompact(post.comments)}
+                </button>
+                <button type="button" onClick={() => void handleShare()}>
+                  <Share2 size={19} />
+                  Paylas
+                </button>
+                <button type="button" onClick={handleRepost}>
+                  <Repeat2 size={19} />
+                  Repost
                 </button>
                 <button
                   type="button"

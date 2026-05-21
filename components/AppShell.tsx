@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bell, BrainCircuit, CheckCircle2, Crown, Search, X, Zap } from "lucide-react";
+import { Bell, BrainCircuit, CheckCircle2, Crown, Search, X } from "lucide-react";
 import { fadeInUp } from "@/animations/motion";
 import { AuthFlow } from "@/components/auth/AuthFlow";
+import { SporlaMark } from "@/components/brand/SporlaLogo";
 import { EventDetailDrawer } from "@/components/events/EventDetailDrawer";
 import { BottomNav } from "@/components/navigation/BottomNav";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
@@ -24,18 +25,26 @@ import { ProfileScreen } from "@/screens/ProfileScreen";
 export function AppShell() {
   useAuthBootstrap();
 
+  const [splashVisible, setSplashVisible] = useState(true);
   const authReady = useAppStore((state) => state.authReady);
   const isAuthenticated = useAppStore((state) => state.isAuthenticated);
   const activeTab = useAppStore((state) => state.activeTab);
   const setActiveTab = useAppStore((state) => state.setActiveTab);
 
-  if (!authReady) {
+  useEffect(() => {
+    if (!authReady) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => setSplashVisible(false), 1900);
+
+    return () => window.clearTimeout(timer);
+  }, [authReady]);
+
+  if (!authReady || splashVisible) {
     return (
-      <main className="mobile-shell">
-        <div className="boot-loader glass">
-          <span />
-          <p>SPORLA yukleniyor</p>
-        </div>
+      <main className="mobile-shell mobile-shell--splash">
+        <BrandSplash loading={!authReady} />
       </main>
     );
   }
@@ -75,6 +84,42 @@ export function AppShell() {
       <NotificationCenter />
       <PremiumPanel />
     </main>
+  );
+}
+
+function BrandSplash({ loading }: { loading: boolean }) {
+  return (
+    <motion.section
+      className="brand-splash"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+    >
+      <motion.div
+        className="brand-splash__orb"
+        initial={{ scale: 0.78, rotate: -8, opacity: 0 }}
+        animate={{ scale: 1, rotate: 0, opacity: 1 }}
+        transition={{ type: "spring", stiffness: 190, damping: 18 }}
+      >
+        <SporlaMark size="xl" />
+        <i />
+      </motion.div>
+      <motion.div
+        className="brand-splash__text"
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.38, duration: 0.44 }}
+      >
+        <strong>SPORLA</strong>
+        <span>{loading ? "Yukleniyor" : "Sporcularin dijital dunyasi aciliyor"}</span>
+      </motion.div>
+      <motion.div
+        className="brand-splash__bar"
+        initial={{ scaleX: 0 }}
+        animate={{ scaleX: 1 }}
+        transition={{ duration: loading ? 1.2 : 1.65, ease: "easeInOut" }}
+      />
+    </motion.section>
   );
 }
 
@@ -123,9 +168,7 @@ function AppHeader() {
         aria-label="SPORLA ana sayfa"
         onClick={() => setHomeMode("feed")}
       >
-        <span>
-          <Zap size={18} fill="currentColor" />
-        </span>
+        <SporlaMark size="sm" />
         <strong>SPORLA</strong>
       </button>
 

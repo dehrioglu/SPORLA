@@ -8,8 +8,10 @@ import {
   Clapperboard,
   Cloud,
   Dumbbell,
+  Hash,
   ImagePlus,
   MapPin,
+  Sparkles,
   Trophy,
   Upload
 } from "lucide-react";
@@ -18,16 +20,26 @@ import { uploadMedia } from "@/services/upload";
 import { useAppStore } from "@/store/useAppStore";
 import type { Sport } from "@/types";
 
+const demoMedia = [
+  "https://images.unsplash.com/photo-1599058917212-d750089bc07e?auto=format&fit=crop&w=1200&q=82",
+  "https://images.unsplash.com/photo-1552674605-db6ffd4facb5?auto=format&fit=crop&w=1200&q=82",
+  "https://images.unsplash.com/photo-1518611012118-696072aa579a?auto=format&fit=crop&w=1200&q=82"
+];
+
+const sportOptions: Sport[] = ["Fitness", "Koşu", "Basketbol", "Bisiklet", "Pilates", "CrossFit", "Yoga"];
+
 export function CreateScreen() {
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [demoIndex, setDemoIndex] = useState(0);
   const [mediaType, setMediaType] = useState<"image" | "video">("image");
   const [caption, setCaption] = useState("Bugunku antrenman net: tempo yuksek, form temiz.");
   const [sport, setSport] = useState<Sport>("Fitness");
   const [duration, setDuration] = useState("45 dk");
   const [distance, setDistance] = useState("");
   const [pace, setPace] = useState("");
+  const [calories, setCalories] = useState("520");
   const [pr, setPr] = useState("");
   const [tags, setTags] = useState("SPORLA,Progress,Gym");
   const [status, setStatus] = useState("Medya, antrenman ozeti veya PR paylas.");
@@ -45,6 +57,14 @@ export function CreateScreen() {
     [tags]
   );
 
+  const workoutSummary = useMemo(() => {
+    const summary = [duration, distance, pace ? `tempo ${pace}` : "", pr, calories ? `${calories} kcal` : ""]
+      .filter(Boolean)
+      .join(" - ");
+
+    return summary || "Antrenman verisi ekle";
+  }, [calories, distance, duration, pace, pr]);
+
   async function handleFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
 
@@ -54,16 +74,23 @@ export function CreateScreen() {
 
     setStatus("Yukleme hazirlaniyor");
     setMediaType(file.type.startsWith("video/") ? "video" : "image");
-    const url = await uploadMedia(file, "demo-posts");
-    setPreview(url);
-    setStatus("Bulut yukleme katmani hazir");
+
+    try {
+      const url = await uploadMedia(file, "demo-posts");
+      setPreview(url);
+      setStatus("Bulut yukleme katmani hazir");
+    } catch {
+      setStatus("Medya okunamadi. Tekrar dene.");
+    }
   }
 
-  function applyTemplate(type: "workout" | "pr" | "location") {
+  function applyTemplate(type: "workout" | "pr" | "location" | "run") {
     if (type === "workout") {
+      setSport("Fitness");
       setCaption("Bugunku antrenman bitti. Form temiz, tempo yuksek, streak devam.");
       setDuration("52 dk");
-      setTags("SPORLA,Workout,Progress");
+      setCalories("620");
+      setTags("SPORLA,Workout,Progress,Strength");
       setStatus("Antrenman sonucu sablonu eklendi.");
       return;
     }
@@ -71,13 +98,48 @@ export function CreateScreen() {
     if (type === "pr") {
       setPr("Yeni PR");
       setCaption("Yeni PR geldi. Bir sonraki hedef icin not dustum.");
-      setTags("SPORLA,PR,LevelUp");
+      setTags("SPORLA,PR,LevelUp,Elite");
       setStatus("PR etiketi posta baglandi.");
+      return;
+    }
+
+    if (type === "run") {
+      setSport("Koşu");
+      setDuration("28 dk");
+      setDistance("5 km");
+      setPace("4:32");
+      setCalories("410");
+      setCaption("5K temiz akti. Tempo sabit, nefes kontrolu iyi, seviye bari doluyor.");
+      setTags("SPORLA,5K,RunClub,Streak");
+      setStatus("Kosu ozeti otomatik dolduruldu.");
       return;
     }
 
     setTags((current) => (current.includes("Kadikoy") ? current : `${current},Kadikoy`));
     setStatus("Konum etiketi eklendi: Istanbul / Kadikoy.");
+  }
+
+  function applyDemoMedia() {
+    const nextIndex = (demoIndex + 1) % demoMedia.length;
+    setDemoIndex(nextIndex);
+    setMediaType("image");
+    setPreview(demoMedia[nextIndex]);
+    setStatus("Sunum icin demo medya secildi.");
+  }
+
+  function suggestCaption() {
+    const resultLine = [distance, pace ? `tempo ${pace}` : "", pr].filter(Boolean).join(" - ");
+    setCaption(
+      `${sport} kaydi hazir. ${resultLine || duration} tamamlandi; AI plana gore bugun seviye barina net XP yazdik.`
+    );
+    setStatus("AI aciklama onerisi eklendi.");
+  }
+
+  function suggestTags() {
+    const sportTag = sport.replace(/\s+/g, "");
+    const nextTags = ["SPORLA", sportTag, pr ? "PR" : "Progress", distance ? "Endurance" : "Workout", "LevelUp"];
+    setTags(Array.from(new Set(nextTags)).join(","));
+    setStatus("AI hashtag paketi hazir.");
   }
 
   async function handlePublish() {
@@ -98,15 +160,14 @@ export function CreateScreen() {
       await createFeedPost({
         authorId: currentUser.id,
         caption,
-        mediaUrl:
-          preview ??
-          "https://images.unsplash.com/photo-1599058917212-d750089bc07e?auto=format&fit=crop&w=1200&q=82",
+        mediaUrl: preview ?? demoMedia[0],
         mediaType,
         workout: {
           type: sport,
           duration,
           distance: distance || undefined,
           pace: pace || undefined,
+          calories: Number(calories.replace(/\D/g, "")) || undefined,
           pr: pr || undefined
         },
         tags: postTags.length ? postTags : ["SPORLA"]
@@ -147,10 +208,68 @@ export function CreateScreen() {
 
       <label className="upload-drop glass">
         <input type="file" accept="image/*,video/*" onChange={(event) => void handleFile(event)} />
-        {preview ? <img src={preview} alt="Yuklenen medya onizleme" /> : <ImagePlus size={42} />}
-        <strong>{preview ? "Medya secildi" : "Fotoğraf veya video yukle"}</strong>
-        <p>{status}</p>
+        {preview ? (
+          mediaType === "video" ? (
+            <video src={preview} muted loop playsInline autoPlay />
+          ) : (
+            <img src={preview} alt="Yuklenen medya onizleme" />
+          )
+        ) : (
+          <span className="upload-drop__empty">
+            <ImagePlus size={42} />
+          </span>
+        )}
+        <span className="upload-drop__hud">
+          <strong>{preview ? "Medya secildi" : "Fotograf veya video yukle"}</strong>
+          <p>{status}</p>
+        </span>
       </label>
+
+      <div className="composer-tools composer-tools--primary">
+        <button type="button" onClick={applyDemoMedia}>
+          <ImagePlus size={17} />
+          Demo medya
+        </button>
+        <button type="button" onClick={suggestCaption}>
+          <Sparkles size={17} />
+          AI metin
+        </button>
+        <button type="button" onClick={suggestTags}>
+          <Hash size={17} />
+          Hashtag
+        </button>
+      </div>
+
+      <article className="composer-preview-card glass">
+        <header>
+          <span>
+            {currentUser ? <img src={currentUser.avatar} alt={`${currentUser.name} profil`} /> : null}
+          </span>
+          <div>
+            <strong>{currentUser?.name ?? "SPORLA kullanicisi"}</strong>
+            <small>{sport} - taslak post</small>
+          </div>
+          <b>{mediaType === "video" ? "Video" : "Foto"}</b>
+        </header>
+        <div className="composer-preview-card__media">
+          {preview ? (
+            mediaType === "video" ? (
+              <video src={preview} muted loop playsInline />
+            ) : (
+              <img src={preview} alt="Canli post onizleme" />
+            )
+          ) : (
+            <span>Medya bekleniyor</span>
+          )}
+        </div>
+        <p>{caption || "Paylasim metni burada gorunecek."}</p>
+        <div className="composer-preview-card__meta">
+          <span>{workoutSummary}</span>
+          {postTags.slice(0, 4).map((tag) => (
+            <b key={tag}>#{tag}</b>
+          ))}
+        </div>
+      </article>
 
       <div className="composer-card glass">
         <textarea
@@ -162,12 +281,11 @@ export function CreateScreen() {
           <label className="composer-field">
             <span>Spor</span>
             <select value={sport} onChange={(event) => setSport(event.target.value as Sport)}>
-              <option value="Fitness">Fitness</option>
-              <option value="Basketbol">Basketbol</option>
-              <option value="Bisiklet">Bisiklet</option>
-              <option value="Pilates">Pilates</option>
-              <option value="CrossFit">CrossFit</option>
-              <option value="Yoga">Yoga</option>
+              {sportOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
             </select>
           </label>
           <label className="composer-field">
@@ -182,8 +300,12 @@ export function CreateScreen() {
             <span>Tempo</span>
             <input placeholder="4:30" value={pace} onChange={(event) => setPace(event.target.value)} />
           </label>
-          <label className="composer-field composer-field--wide">
-            <span>PR / Etiket</span>
+          <label className="composer-field">
+            <span>Kalori</span>
+            <input inputMode="numeric" value={calories} onChange={(event) => setCalories(event.target.value)} />
+          </label>
+          <label className="composer-field">
+            <span>PR</span>
             <input placeholder="Bench 100kg" value={pr} onChange={(event) => setPr(event.target.value)} />
           </label>
           <label className="composer-field composer-field--wide">
@@ -194,7 +316,11 @@ export function CreateScreen() {
         <div className="composer-tools">
           <button type="button" onClick={() => applyTemplate("workout")}>
             <Dumbbell size={17} />
-            Antrenman sonucu
+            Antrenman
+          </button>
+          <button type="button" onClick={() => applyTemplate("run")}>
+            <Cloud size={17} />
+            Kosu ozeti
           </button>
           <button type="button" onClick={() => applyTemplate("pr")}>
             <Trophy size={17} />
@@ -222,11 +348,15 @@ export function CreateScreen() {
       <div className="infra-grid">
         <span className="glass">
           <Cloud size={18} />
-          Cloud image upload
+          Cloud upload hazir
         </span>
         <span className="glass">
           <Camera size={18} />
-          Kamera izinleri
+          Kamera ve video
+        </span>
+        <span className="glass">
+          <Sparkles size={18} />
+          AI metin onerisi
         </span>
       </div>
     </section>

@@ -38,7 +38,7 @@ export function ExploreScreen() {
   const startDirectMessage = useAppStore((state) => state.startDirectMessage);
   const inviteUserToEvent = useAppStore((state) => state.inviteUserToEvent);
 
-  const partnerMatches = useMemo(
+  const allPartnerMatches = useMemo(
     () =>
       users
         .filter((user) => user.id !== currentUser?.id)
@@ -46,12 +46,20 @@ export function ExploreScreen() {
           user,
           score: 94 - index * 5,
           reason: getPartnerReason(user, sportFilter)
-        }))
+        })),
+    [currentUser?.id, sportFilter]
+  );
+
+  const partnerMatches = useMemo(
+    () =>
+      allPartnerMatches
         .filter(({ user }) => cityFilter === "Tumu" || user.city === cityFilter)
         .filter(({ user }) => sportFilter === "Tumu" || user.sports.includes(sportFilter))
         .filter(({ user }) => levelFilter === "Tumu" || user.rank === levelFilter),
-    [cityFilter, currentUser?.id, levelFilter, sportFilter]
+    [allPartnerMatches, cityFilter, levelFilter, sportFilter]
   );
+
+  const visiblePartnerMatches = partnerMatches.length > 0 ? partnerMatches : allPartnerMatches;
 
   const filteredEvents = useMemo(
     () =>
@@ -95,7 +103,7 @@ export function ExploreScreen() {
             <Sparkles size={16} />
             AI eslesme motoru
           </span>
-          <strong>{partnerMatches[0]?.score ?? topEvent?.matchRate ?? 90}% partner uyumu bulundu</strong>
+          <strong>{visiblePartnerMatches[0]?.score ?? topEvent?.matchRate ?? 90}% partner uyumu bulundu</strong>
           <p>Konum, spor dali, seviye ve hedef ritmine gore partner ve etkinlik onerileri.</p>
         </div>
         <GlowButton variant="ghost" icon={<Navigation size={18} />} onClick={() => topEvent && openEventDetail(topEvent)}>
@@ -149,7 +157,24 @@ export function ExploreScreen() {
             <span />
           </button>
         ))}
-        <div>
+        {visiblePartnerMatches.slice(0, 3).map(({ user, score }, index) => (
+          <AvatarMapPin
+            key={user.id}
+            user={user}
+            score={score}
+            index={index}
+            onClick={() => openMiniProfile(user)}
+          />
+        ))}
+        <div className="map-athlete-bubbles">
+          {visiblePartnerMatches.slice(0, 2).map(({ user, score }) => (
+            <button key={user.id} type="button" onClick={() => openMiniProfile(user)}>
+              <Image src={user.avatar} alt={`${user.name} harita avatar`} width={30} height={30} />
+              <span>%{score}</span>
+            </button>
+          ))}
+        </div>
+        <div className="map-panel__live-count">
           <Map size={20} />
           {filteredEvents.length} canli nokta
         </div>
@@ -163,7 +188,7 @@ export function ExploreScreen() {
       </div>
 
       <div className="athlete-list">
-        {partnerMatches.map(({ user, score, reason }) => (
+        {visiblePartnerMatches.map(({ user, score, reason }) => (
           <PartnerCard
             key={user.id}
             user={user}
@@ -195,6 +220,33 @@ export function ExploreScreen() {
         ))}
       </div>
     </section>
+  );
+}
+
+function AvatarMapPin({
+  user,
+  score,
+  index,
+  onClick
+}: {
+  user: UserProfile;
+  score: number;
+  index: number;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={`avatar-map-pin avatar-map-pin--${index + 1}`}
+      data-avatar-kind="profile-photo"
+      onClick={onClick}
+      aria-label={`${user.name} avatar harita pini`}
+    >
+      <span>
+        <Image src={user.avatar} alt={`${user.name} avatar`} width={42} height={42} />
+      </span>
+      <b>%{score}</b>
+    </button>
   );
 }
 

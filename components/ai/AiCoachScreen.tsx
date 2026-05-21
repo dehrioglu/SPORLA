@@ -1,17 +1,19 @@
 "use client";
 
 import { FormEvent, useRef, useState } from "react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   BrainCircuit,
   CheckCircle2,
   Dumbbell,
+  MessageCircle,
   Mic,
   Send,
   Sparkles,
   Target,
   TrendingUp,
-  Volume2
+  Volume2,
+  X
 } from "lucide-react";
 import { generateCoachReply } from "@/services/aiCoach";
 import { useAppStore } from "@/store/useAppStore";
@@ -26,6 +28,7 @@ export function AiCoachScreen() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState("");
   const [voiceStatus, setVoiceStatus] = useState("Sesli komut hazir");
+  const [chatOpen, setChatOpen] = useState(false);
   const [isThinking, setThinking] = useState(false);
   const currentUser = useAppStore((state) => state.currentUser);
   const quests = useAppStore((state) => state.quests);
@@ -68,9 +71,10 @@ export function AiCoachScreen() {
   }
 
   function handleVoiceCommand() {
+    setChatOpen(true);
     setValue("Bugun dayaniklilik puanimi artiracak kisa bir plan ver.");
     setVoiceStatus("Sesli komut alindi");
-    inputRef.current?.focus();
+    window.setTimeout(() => inputRef.current?.focus(), 80);
   }
 
   function handleSpeakLastReply() {
@@ -148,51 +152,93 @@ export function AiCoachScreen() {
         ))}
       </section>
 
-      <div className="chat-panel glass">
-        <div className="chat-panel__messages">
-          {messages.map((message) => (
-            <motion.div
-              key={message.id}
-              layout
-              className={cn("chat-bubble", message.role === "user" && "chat-bubble--user")}
-            >
-              <p>{message.text}</p>
-              <span>{message.createdAt}</span>
-            </motion.div>
-          ))}
-
-          {isThinking ? (
-            <div className="chat-bubble chat-bubble--thinking">
-              <i />
-              <i />
-              <i />
-            </div>
-          ) : null}
-        </div>
-
-        <form className="coach-input" onSubmit={handleSubmit}>
-          <IconButton label="Sesli konusma" onClick={handleVoiceCommand}>
-            <Mic size={19} />
-          </IconButton>
-          <input
-            ref={inputRef}
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-            placeholder="Bugun ne calisayim?"
-          />
-          <IconButton label="Sesli oku" onClick={handleSpeakLastReply}>
-            <Volume2 size={19} />
-          </IconButton>
-          <GlowButton aria-label="Gonder" icon={<Send size={17} />} type="submit">
-            Gonder
-          </GlowButton>
-        </form>
-      </div>
-
-      <button type="button" className="ai-memory glass" onClick={() => inputRef.current?.focus()}>
+      <button
+        type="button"
+        className="ai-memory glass"
+        onClick={() => {
+          setChatOpen(true);
+          window.setTimeout(() => inputRef.current?.focus(), 80);
+        }}
+      >
         <Sparkles size={18} />
         AI hafizasi: son 7 gun kosu tempon artti, uyku toparlanmasi takipte. {voiceStatus}.
       </button>
+
+      <button
+        type="button"
+        className="ai-chat-fab"
+        aria-label="AI sohbeti ac"
+        onClick={() => {
+          setChatOpen(true);
+          window.setTimeout(() => inputRef.current?.focus(), 80);
+        }}
+      >
+        <MessageCircle size={22} />
+        <span>AI</span>
+      </button>
+
+      <AnimatePresence>
+        {chatOpen ? (
+          <motion.div
+            className="ai-chat-popover glass"
+            initial={{ opacity: 0, y: 16, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.94 }}
+          >
+            <header className="ai-chat-popover__head">
+              <div>
+                <span>
+                  <BrainCircuit size={15} />
+                  AI Coach
+                </span>
+                <strong>Kisa sohbet</strong>
+              </div>
+              <IconButton label="AI sohbeti kapat" onClick={() => setChatOpen(false)}>
+                <X size={18} />
+              </IconButton>
+            </header>
+
+            <div className="chat-panel__messages ai-chat-popover__messages">
+              {messages.map((message) => (
+                <motion.div
+                  key={message.id}
+                  layout
+                  className={cn("chat-bubble", message.role === "user" && "chat-bubble--user")}
+                >
+                  <p>{message.text}</p>
+                  <span>{message.createdAt}</span>
+                </motion.div>
+              ))}
+
+              {isThinking ? (
+                <div className="chat-bubble chat-bubble--thinking">
+                  <i />
+                  <i />
+                  <i />
+                </div>
+              ) : null}
+            </div>
+
+            <form className="coach-input ai-chat-popover__input" onSubmit={handleSubmit}>
+              <IconButton label="Sesli konusma" onClick={handleVoiceCommand}>
+                <Mic size={18} />
+              </IconButton>
+              <input
+                ref={inputRef}
+                value={value}
+                onChange={(event) => setValue(event.target.value)}
+                placeholder="Bugun ne calisayim?"
+              />
+              <IconButton label="Sesli oku" onClick={handleSpeakLastReply}>
+                <Volume2 size={18} />
+              </IconButton>
+              <GlowButton aria-label="Gonder" icon={<Send size={16} />} type="submit">
+                Gonder
+              </GlowButton>
+            </form>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </section>
   );
 }
